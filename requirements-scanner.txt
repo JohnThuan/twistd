@@ -1,0 +1,4 @@
+-r requirements.txt
+# Camera scanner (scanner/). Not needed by the service itself.
+opencv-python>=4.9,<5
+scipy>=1.11,<2

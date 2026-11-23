@@ -6,6 +6,33 @@ on:
   pull_request:
 
 jobs:
+  engine:
+    # Native build of the C++ engine + full Python suite (incl. scanner tests).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build C++ engine
+        run: |
+          cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine/build -j"$(nproc)"
+
+      - name: Engine tests
+        run: ctest --test-dir engine/build --output-on-failure
+
+      - name: Benchmark (smoke)
+        run: engine/build/twistd-bench 200 22 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Python tests (engine + scanner)
+        run: |
+          pip install -r requirements-dev.txt -c constraints.txt
+          pip install opencv-python-headless scipy
+          pytest -q
+
   test:
     runs-on: ubuntu-latest
     steps:
