@@ -1,0 +1,38 @@
+# In-cluster load generator, on its own pod/node so it doesn't steal CPU from the
+# servers (see docs/LOADTEST.md for why that matters). Not part of kustomization:
+#   kubectl -n twistd apply -f deploy/gke/loadtest-job.yaml
+#   kubectl -n twistd logs -f job/twistd-loadtest
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: twistd-loadtest
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app: twistd-loadtest}
+    spec:
+      restartPolicy: Never
+      affinity:
+        podAntiAffinity:  # never share a node with a server pod
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: twistd}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: loadtest
+          image: us-east1-docker.pkg.dev/PROJECT_ID/twistd/twistd-loadtest:latest
+          command: [python, -m, scripts.loadtest,
+                    --url, "http://twistd.twistd.svc.cluster.local",
+                    --concurrency, "64", --requests, "30000"]
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}

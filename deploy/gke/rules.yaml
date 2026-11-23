@@ -1,0 +1,62 @@
+# Recording rules + alerts, evaluated by Managed Service for Prometheus.
+# Latency percentiles come from summing histogram buckets across ALL pods first,
+# then taking the quantile: the only correct way to get a fleet-wide p99.
+apiVersion: monitoring.googleapis.com/v1
+kind: Rules
+metadata:
+  name: twistd
+spec:
+  groups:
+    - name: twistd.recording
+      interval: 30s
+      rules:
+        - record: twistd:requests:rate5m
+          expr: sum by (outcome) (rate(twistd_requests_total[5m]))
+        - record: twistd:latency_p50:5m
+          expr: histogram_quantile(0.50, sum by (le) (rate(twistd_request_duration_seconds_bucket[5m])))
+        - record: twistd:latency_p99:5m
+          expr: histogram_quantile(0.99, sum by (le) (rate(twistd_request_duration_seconds_bucket[5m])))
+        - record: twistd:solve_p99:5m
+          expr: histogram_quantile(0.99, sum by (le) (rate(twistd_solve_duration_seconds_bucket[5m])))
+        - record: twistd:queue_p99:5m
+          expr: histogram_quantile(0.99, sum by (le) (rate(twistd_queue_wait_seconds_bucket[5m])))
+
+    - name: twistd.alerts
+      rules:
+        # SLO-style: p99 above 250 ms for 10 minutes. Queue p99 tells you whether
+        # it's capacity (scale out) or the solver itself (slow cubes / regression).
+        - alert: TwistdHighP99Latency
+          expr: twistd:latency_p99:5m > 0.25
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "twistd p99 latency above 250 ms"
+            description: "Fleet p99 is {{ $value | humanizeDuration }}. Compare twistd:queue_p99:5m vs twistd:solve_p99:5m."
+
+        # Server-side failures (bad solutions, timeouts), not client mistakes.
+        - alert: TwistdErrorRate
+          expr: |
+            sum(rate(twistd_requests_total{outcome=~"fault|timeout"}[5m]))
+              / sum(rate(twistd_requests_total[5m])) > 0.01
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "twistd server error rate above 1%"
+
+        # Sustained shedding means the HPA is maxed out or scaling too slowly.
+        - alert: TwistdLoadShedding
+          expr: |
+            sum(rate(twistd_requests_total{outcome="overload"}[5m]))
+              / sum(rate(twistd_requests_total[5m])) > 0.02
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "twistd shedding more than 2% of requests (503s)"
+            description: "Check HPA status: kubectl -n twistd get hpa twistd"
+
+        - alert: TwistdNoTraffic
+          expr: absent(twistd_requests_total) or sum(rate(twistd_requests_total[10m])) == 0
+          for: 15m
+          labels: {severity: info}
+          annotations:
+            summary: "twistd is up but receiving no requests (or not being scraped)"

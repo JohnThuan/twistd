@@ -27,10 +27,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Python tests (engine + scanner)
+      - name: Python tests (engine + scanner + deploy manifests)
         run: |
           pip install -r requirements-dev.txt -c constraints.txt
-          pip install opencv-python-headless scipy
+          pip install opencv-python-headless scipy kubernetes-validate promql-parser
           pytest -q
 
   test:

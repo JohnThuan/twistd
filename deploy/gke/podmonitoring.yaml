@@ -1,0 +1,12 @@
+# Google Cloud Managed Service for Prometheus: scrape every twistd pod.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: twistd
+spec:
+  selector:
+    matchLabels: {app: twistd}
+  endpoints:
+    - port: http
+      path: /metrics/prometheus
+      interval: 15s

@@ -1,0 +1,20 @@
+# Build images in Cloud Build (no local Docker needed):
+#   gcloud builds submit --config deploy/gke/cloudbuild.yaml --substitutions=_REGION=us-east1
+substitutions:
+  _REGION: us-east1
+  _REPO: twistd
+options:
+  env: [DOCKER_BUILDKIT=1]  # the Dockerfile uses RUN --mount (BuildKit)
+steps:
+  - id: runtime
+    name: gcr.io/cloud-builders/docker
+    args: [build, --target, runtime,
+           -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/twistd:latest", .]
+  - id: loadtest
+    name: gcr.io/cloud-builders/docker
+    # The test stage has httpx + scripts/, so it doubles as the load generator image.
+    args: [build, --target, test,
+           -t, "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/twistd-loadtest:latest", .]
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/twistd:latest"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/twistd-loadtest:latest"

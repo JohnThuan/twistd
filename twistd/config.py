@@ -70,7 +70,10 @@ def _env_float(name: str, default: float, minimum: float = 0.0) -> float:
 
 @dataclass(frozen=True)
 class Settings:
-    solver: str = "kociemba"
+    solver: str = "cpp"
+    # Used if `solver` can't load (e.g. the C++ engine isn't built). None = fail fast.
+    # Only the implicit default falls back; an explicit SOLVER=... never does.
+    solver_fallback: str | None = "kociemba"
     log_level: str = "INFO"
     # Threads that run the (GIL-releasing, CPU-bound) solver. Defaults to usable CPUs.
     solver_threads: int = field(default_factory=available_cpus)
@@ -96,8 +99,10 @@ class Settings:
         if batching not in {"auto", "on", "off"}:
             raise ValueError(f"BATCHING must be auto, on or off, got {batching!r}")
 
+        explicit_solver = os.getenv("SOLVER")
         return cls(
             solver=_env_str("SOLVER", cls.solver).lower(),
+            solver_fallback=None if explicit_solver else cls.solver_fallback,
             log_level=_env_str("LOG_LEVEL", cls.log_level).upper(),
             solver_threads=_env_int("SOLVER_THREADS", available_cpus(), minimum=1),
             batching=batching,  # type: ignore[arg-type]

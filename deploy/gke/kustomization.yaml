@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: twistd
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - podmonitoring.yaml
+  - rules.yaml
+images:
+  # Set with: kustomize edit set image twistd=REGION-docker.pkg.dev/PROJECT/twistd/twistd:TAG
+  - name: twistd
+    newName: us-east1-docker.pkg.dev/PROJECT_ID/twistd/twistd
+    newTag: latest

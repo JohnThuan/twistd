@@ -1,0 +1,24 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: twistd
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: twistd}
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    # Solves are CPU-bound, so CPU tracks load closely. 60% leaves headroom to
+    # absorb a spike while new pods start (~10-20 s), before shedding kicks in.
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - {type: Percent, value: 100, periodSeconds: 15}  # can double every 15 s
+    scaleDown:
+      stabilizationWindowSeconds: 300  # don't flap after a burst
+      policies:
+        - {type: Pods, value: 1, periodSeconds: 60}

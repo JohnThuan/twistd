@@ -38,6 +38,8 @@ Interactive API docs are at http://localhost:8000/docs.
 |--------|-----------|--------------------------------------|
 | POST   | `/solve`  | Solve a cube (body: `{"cube": "..."}`) |
 | GET    | `/health` | Returns `{"status": "ok"}`           |
+| GET    | `/metrics` | JSON stats for one instance (rolling-window percentiles) |
+| GET    | `/metrics/prometheus` | Prometheus histograms/counters, aggregatable across pods |
 
 Bad input (wrong length, invalid characters, impossible cube states) returns a `400` with a `detail` message explaining what's wrong.
 
@@ -57,7 +59,7 @@ A solved cube is `UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB`. Lower
 
 | Env var     | Default    | Description        |
 |-------------|------------|--------------------|
-| `SOLVER`    | `kociemba` | Which solver to use: `kociemba` or `cpp` |
+| `SOLVER`    | `cpp` | Which solver to use: `cpp` (twistd's C++ engine) or `kociemba`. If unset and the engine isn't built, falls back to `kociemba` |
 | `LOG_LEVEL` | `INFO`     | Python log level   |
 | `CPP_MAX_LENGTH` | `22` | `cpp` solver: stop at the first solution this short |
 | `CPP_TIMEOUT_MS` | `1000` | `cpp` solver: time budget for improving a solution |
@@ -80,7 +82,7 @@ cmake --build engine/build -j
 ctest --test-dir engine/build            # engine tests
 engine/build/twistd-solve DRLUUBFBRBLURRLRUBLRDDFDLFUFUFFDBRDUBRUFLLFDDBFLUBLRBD
 engine/build/twistd-bench 1000 22 1      # n, max_length, threads
-SOLVER=cpp uvicorn twistd.main:app       # serve with the C++ engine
+uvicorn twistd.main:app                  # serves with the C++ engine by default
 ```
 
 ### Benchmarks
@@ -111,6 +113,11 @@ How it reads colors:
 3. **Classification relative to the centers**: centers never move, so they calibrate each scan for the current lighting and sticker shades. LAB distance tracks perceived color, which separates red from orange better than RGB or HSV thresholds.
 4. **Balanced assignment**: every color appears exactly 9 times, so labels are assigned with the Hungarian algorithm under that constraint. One ambiguous sticker can't steal another color's slot (a test shows nearest-color matching getting this case wrong).
 5. **Review**: the least-confident stickers are highlighted; click one to cycle its color, then ENTER to solve. Impossible states (twisted corner, parity) are rejected before solving.
+
+## Deployment and load testing
+
+- **[deploy/gke/](deploy/gke/)**: GKE Autopilot manifests (autoscaling, zone spread, load shedding, hardened pods), Managed Prometheus scraping, PromQL alerts, a Cloud Monitoring dashboard, and an in-cluster load-test Job. The README there explains each design decision and has a full runbook.
+- **[docs/LOADTEST.md](docs/LOADTEST.md)**: end-to-end HTTP results. The C++ engine serves 3.2x the kociemba library's throughput, and there's a write-up of how server-side histograms showed a "4 s p99" was really the load generator starving for CPU.
 
 ## Development
 

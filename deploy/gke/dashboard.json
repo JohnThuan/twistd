@@ -1,0 +1,171 @@
+{
+  "displayName": "twistd",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Latency p50 / p99 (fleet, s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "twistd:latency_p50:5m",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p50"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "twistd:latency_p99:5m",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p99"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Requests/s by outcome",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "twistd:requests:rate5m"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.label.outcome}"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Where p99 time goes: queue vs solve (s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "twistd:queue_p99:5m",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "queue p99"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "twistd:solve_p99:5m",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "solve p99"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Pods and in-flight solves",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "count(twistd_solver_info)"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "pods"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(twistd_inflight)"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "in flight"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Solution length (avg moves)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(twistd_solution_moves_sum[5m])) / sum(rate(twistd_solution_moves_count[5m]))"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "avg moves"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache hit ratio",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(twistd_cache_hits_total[5m])) / sum(rate(twistd_requests_total{outcome=\"solved\"}[5m]))"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "hit ratio"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
