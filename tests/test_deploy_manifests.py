@@ -7,9 +7,10 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 
+# Optional deps (installed in the native CI job, not in the Docker test image).
+yaml = pytest.importorskip("yaml")
 kv = pytest.importorskip("kubernetes_validate")
 promql = pytest.importorskip("promql_parser")
 
