@@ -1,0 +1,8 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: twistd
+spec:
+  minAvailable: 1  # node upgrades/drains never take every replica at once
+  selector:
+    matchLabels: {app: twistd}

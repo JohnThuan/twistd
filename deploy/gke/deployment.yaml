@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twistd
+  labels: {app: twistd}
+spec:
+  replicas: 2  # the HPA takes over from here
+  selector:
+    matchLabels: {app: twistd}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}  # never drop below current capacity
+  template:
+    metadata:
+      labels: {app: twistd}
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # Spread pods across zones so losing one zone doesn't take the service down.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: twistd}
+      containers:
+        - name: twistd
+          image: twistd
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: SOLVER, value: cpp}             # explicit: fail fast if the engine is missing
+            - {name: SOLVER_THREADS, value: "1"}     # one solver thread per vCPU
+            # Shed load (503 + Retry-After) past this many in-flight solves instead of
+            # queueing; at ~1 vCPU a 16-deep queue is already ~50-100 ms of waiting.
+            - {name: MAX_PENDING, value: "16"}
+            - {name: CPP_MAX_LENGTH, value: "22"}
+            - {name: CACHE_SIZE, value: "10000"}
+            - {name: DOCS_ENABLED, value: "false"}
+            - {name: LOG_LEVEL, value: INFO}
+          resources:
+            # requests == limits: Guaranteed QoS, and the app's cgroup-aware CPU
+            # detection sizes its thread pool to exactly this.
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:  # pruning tables build at startup (~0.3 s, generous margin)
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving briefly after SIGTERM is scheduled so the load balancer
+            # stops routing here before uvicorn starts draining.
+            preStop:
+              sleep: {seconds: 5}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

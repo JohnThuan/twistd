@@ -33,7 +33,7 @@ def test_solve_valid_cube(client: TestClient) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert set(body) == {"solution", "move_count", "solver", "solve_ms"}
-    assert body["solver"] == "kociemba"
+    assert body["solver"] in {"cpp", "kociemba"}  # kociemba if the engine isn't built
     assert body["move_count"] == len(body["solution"].split()) > 0
     assert body["solve_ms"] >= 0
     assert apply_moves(README_CUBE, body["solution"]) == SOLVED

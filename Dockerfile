@@ -12,6 +12,17 @@ WORKDIR /build
 COPY requirements.txt requirements-dev.txt constraints.txt ./
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements-dev.txt -c constraints.txt
 
+# --- engine: compile twistd's C++ solver into a shared library, run its tests ---
+FROM ${PYTHON_IMAGE} AS engine
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends g++ cmake make \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY engine ./engine
+RUN cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release \
+ && cmake --build engine/build -j"$(nproc)" \
+ && ctest --test-dir engine/build --output-on-failure
+
 # --- base: runtime deps + app code, no compiler ---
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -23,6 +34,8 @@ COPY requirements.txt requirements-dev.txt constraints.txt ./
 RUN --mount=type=bind,from=builder,source=/wheels,target=/wheels \
     pip install --no-index --find-links /wheels -r requirements.txt -c constraints.txt
 RUN useradd --create-home --uid 10001 app
+# The C++ engine (SOLVER=cpp); twistd.solvers.cpp_solver looks in /usr/local/lib.
+COPY --from=engine /src/engine/build/libtwistd_engine.so /usr/local/lib/
 COPY twistd ./twistd
 
 # --- test: `docker build --target test -t twistd-test . && docker run --rm twistd-test` ---
